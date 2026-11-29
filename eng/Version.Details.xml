@@ -14,21 +14,21 @@
       <Uri>https://github.com/dotnet/android</Uri>
       <Sha>8fa045dbb0f405201c2ccc68ba11284abd54ee27</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.NET.Sdk.iOS.Manifest-10.0.100" Version="27.2.10000">
+    <Dependency Name="Microsoft.NET.Sdk.iOS.Manifest-10.0.100" Version="27.2.10029">
       <Uri>https://github.com/dotnet/macios</Uri>
-      <Sha>02b86507c260532764c2d9f216fd3a1515a1b6da</Sha>
+      <Sha>7aa2db995bd46d32f1f3f3d8b82cd6c384ef81e1</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.NET.Sdk.tvOS.Manifest-10.0.100" Version="27.2.10000">
+    <Dependency Name="Microsoft.NET.Sdk.tvOS.Manifest-10.0.100" Version="27.2.10029">
       <Uri>https://github.com/dotnet/macios</Uri>
-      <Sha>02b86507c260532764c2d9f216fd3a1515a1b6da</Sha>
+      <Sha>7aa2db995bd46d32f1f3f3d8b82cd6c384ef81e1</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.NET.Sdk.MacCatalyst.Manifest-10.0.100" Version="27.2.10000">
+    <Dependency Name="Microsoft.NET.Sdk.MacCatalyst.Manifest-10.0.100" Version="27.2.10029">
       <Uri>https://github.com/dotnet/macios</Uri>
-      <Sha>02b86507c260532764c2d9f216fd3a1515a1b6da</Sha>
+      <Sha>7aa2db995bd46d32f1f3f3d8b82cd6c384ef81e1</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.NET.Sdk.macOS.Manifest-10.0.100" Version="27.2.10000">
+    <Dependency Name="Microsoft.NET.Sdk.macOS.Manifest-10.0.100" Version="27.2.10029">
       <Uri>https://github.com/dotnet/macios</Uri>
-      <Sha>02b86507c260532764c2d9f216fd3a1515a1b6da</Sha>
+      <Sha>7aa2db995bd46d32f1f3f3d8b82cd6c384ef81e1</Sha>
     </Dependency>
     <Dependency Name="Microsoft.NET.Sdk.Maui.Manifest-10.0.100" Version="10.0.110">
       <Uri>https://github.com/dotnet/maui</Uri>
