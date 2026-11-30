@@ -28,7 +28,7 @@
 # - Only applies to dependencies without a BarId. DARC does not allow --channel with --id, so BarId entries are unaffected.
 # - If '|default|', the channel name is calculated as '.NET {VersionMajor} Workload Release' using VersionMajor from eng/Versions.props of the source branch.
 #   - If VersionMajor cannot be determined (missing file, missing property, or non-numeric value), no channel filter is applied.
-# - If empty, no channel filter is applied.
+# - If empty or '|empty|', no channel filter is applied.
 # - If a DARC call with --channel fails (for example, the build at that commit is not assigned to the channel), the call is retried once without --channel.
 # - See the darcChannelName parameter in official.yml.
 # - Example Value: ".NET 10 Workload Release"
@@ -80,8 +80,15 @@ function Get-DefaultDarcChannelName {
 $darcChannelName = $darcChannelName.Trim()
 if ($darcChannelName -eq '|default|') {
   $darcChannelName = Get-DefaultDarcChannelName
+} elseif ($darcChannelName -eq '|empty|') {
+  $darcChannelName = ''
 }
 Write-Host "darcChannelName: $darcChannelName"
+
+# Formats arguments for logging. Arguments containing whitespace are quoted to show they are passed as a single argument.
+function Format-Arguments($arguments) {
+  ($arguments | ForEach-Object { if ("$_" -match '\s') { "`"$_`"" } else { $_ } }) -join ' '
+}
 
 # Builds the DARC arguments that identify which build to gather the drop from.
 function Get-DarcBuildArguments($versionDetail, [bool] $skipChannel = $false) {
@@ -108,14 +115,14 @@ function Get-DarcBuildArguments($versionDetail, [bool] $skipChannel = $false) {
 # If the call with --channel fails, it is retried without --channel. This covers builds not assigned to the channel and DARC versions that do not support --channel with --commit.
 function Invoke-DarcGatherDrop($darcArguments, $versionDetail) {
   $darcBuildArguments = Get-DarcBuildArguments $versionDetail
-  Write-Host "darcArguments: $($darcArguments | Join-String -Separator ' ')"
-  Write-Host "darcBuildArguments: $($darcBuildArguments | Join-String -Separator ' ')"
+  Write-Host "darcArguments: $(Format-Arguments $darcArguments)"
+  Write-Host "darcBuildArguments: $(Format-Arguments $darcBuildArguments)"
   & $darc ($darcArguments + $darcBuildArguments + $ciArguments)
 
   if ($LASTEXITCODE -ne 0 -and $darcBuildArguments -contains '--channel') {
     Write-Host "##vso[task.logissue type=warning]DARC gather-drop with --channel '$darcChannelName' failed for $($versionDetail.Uri)@$($versionDetail.Sha). Retrying without --channel."
     $darcBuildArguments = Get-DarcBuildArguments $versionDetail -skipChannel $true
-    Write-Host "darcBuildArguments: $($darcBuildArguments | Join-String -Separator ' ')"
+    Write-Host "darcBuildArguments: $(Format-Arguments $darcBuildArguments)"
     & $darc ($darcArguments + $darcBuildArguments + $ciArguments)
   }
 }
