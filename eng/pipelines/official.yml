@@ -99,7 +99,7 @@ parameters:
   type: boolean
   default: false
 - name: darcChannelName
-  displayName: 'DARC channel name [default: .NET {version} Workload Release] [|empty|: no channel]'
+  displayName: 'DARC channel name [default: .NET {version} Workload Release]'
   type: string
   default: '|default|'
 
