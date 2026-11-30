@@ -129,6 +129,24 @@ jobs:
           -preReleaseVersionLabel '${{ parameters.setPreReleaseVersionLabel }}'
           -preReleaseVersionIteration '${{ parameters.setPreReleaseVersionIteration }}'
         displayName: 🟣 Create Version.Overrides.props
+      # Arcade's tools.ps1 downloads vswhere from netcorenativeassets.blob.core.windows.net, which no longer allows
+      # anonymous access (PublicAccessNotPermitted). tools.ps1 skips the download when vswhere.exe already exists in
+      # .tools\vswhere\<version>, so seed it from the Visual Studio Installer on the agent. Version resolution mirrors tools.ps1.
+      - powershell: |
+          $repoRoot = '$(System.DefaultWorkingDirectory)'
+          $globalJson = Get-Content (Join-Path $repoRoot 'global.json') -Raw | ConvertFrom-Json
+          $vswhereVersion = if ($globalJson.tools.vswhere) { $globalJson.tools.vswhere } else { '3.1.7' }
+          $targetDir = Join-Path $repoRoot ".tools\vswhere\$vswhereVersion"
+          $sourceExe = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          if (-not (Test-Path $sourceExe)) {
+            Write-Host "##vso[task.logissue type=warning]vswhere.exe not found at $sourceExe; Arcade will attempt to download it."
+            exit 0
+          }
+          New-Item -ItemType Directory -Path $targetDir -Force | Out-Null
+          Copy-Item -Path $sourceExe -Destination $targetDir -Force
+          $fileVersion = (Get-Item $sourceExe).VersionInfo.FileVersion
+          Write-Host "Seeded $targetDir\vswhere.exe from $sourceExe (version $fileVersion)"
+        displayName: 🟣 [Workaround] Seed vswhere for Arcade
       # https://github.com/dotnet/arcade/blob/ccae251ef033746eb0213329953f5e3c1687693b/Documentation/CorePackages/Publishing.md#basic-onboarding-scenario-for-new-repositories-to-the-current-publishing-version-v3
       - powershell: >-
           eng/common/build.ps1
