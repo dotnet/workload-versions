@@ -23,6 +23,15 @@
 # - Example Value: '["emsdk","mono"]'
 # $workloadNupkgPath: The path to the directory for workload .nupkg downloads. This is --output-dir in the DARC command for the .nupkg downloads.
 # - Example Value: "$(RepoRoot)artifacts\packages\workloadNupkgs"
+# $darcChannelName: The BAR channel name (case-insensitive substring) used to select the build when downloading by --repo and --commit.
+# - This is --channel in the DARC command for both the workload drop .zip and .nupkg downloads.
+# - Only applies to dependencies without a BarId. DARC does not allow --channel with --id, so BarId entries are unaffected.
+# - If '|default|', the channel name is calculated as '.NET {VersionMajor} Workload Release' using VersionMajor from eng/Versions.props of the source branch.
+#   - If VersionMajor cannot be determined (missing file, missing property, or non-numeric value), no channel filter is applied.
+# - If empty or '|empty|', no channel filter is applied.
+# - If a DARC call with --channel fails (for example, the build at that commit is not assigned to the channel), the call is retried once without --channel.
+# - See the darcChannelName parameter in official.yml.
+# - Example Value: ".NET 10 Workload Release"
 
 param (
   [Parameter(Mandatory=$true)] [string] $workloadPath,
@@ -33,12 +42,89 @@ param (
   [bool] $includeNonShipping = $false,
   [bool] $downloadWorkloadNupkgs = $false,
   [string] $workloadNupkgExcludeListJson = '[]',
-  [string] $workloadNupkgPath = ''
+  [string] $workloadNupkgPath = '',
+  [string] $darcChannelName = ''
 )
 
 ## Initialize ##
 if (-not $workloadNupkgPath) {
   $workloadNupkgPath = "$workloadPath/packages/workloadNupkgs";
+}
+
+# Calculates the workload release channel name from VersionMajor in Versions.props.
+# In CI, the eng branch files are copied over the source branch, so Versions.props here is the source branch's file.
+# Returns an empty string if VersionMajor cannot be determined.
+function Get-DefaultDarcChannelName {
+  $versionsPropsPath = "$PSScriptRoot/Versions.props"
+  if (-not (Test-Path $versionsPropsPath)) {
+    Write-Host "Versions.props not found at $versionsPropsPath. No DARC channel filter will be applied."
+    return ''
+  }
+
+  try {
+    $versionsPropsXml = [Xml.XmlDocument](Get-Content $versionsPropsPath -Raw)
+  } catch {
+    Write-Host "Unable to parse $versionsPropsPath ($($_.Exception.Message)). No DARC channel filter will be applied."
+    return ''
+  }
+
+  $versionMajor = [string]($versionsPropsXml.SelectNodes("//*[local-name()='VersionMajor']") | ForEach-Object { $_.InnerText.Trim() } | Where-Object { $_ } | Select-Object -First 1)
+  if ($versionMajor -notmatch '^\d+$') {
+    Write-Host "VersionMajor value '$versionMajor' in $versionsPropsPath is missing or not numeric. No DARC channel filter will be applied."
+    return ''
+  }
+
+  ".NET $versionMajor Workload Release"
+}
+
+$darcChannelName = $darcChannelName.Trim()
+if ($darcChannelName -eq '|default|') {
+  $darcChannelName = Get-DefaultDarcChannelName
+} elseif ($darcChannelName -eq '|empty|') {
+  $darcChannelName = ''
+}
+Write-Host "darcChannelName: $darcChannelName"
+
+# Formats arguments for logging. Arguments containing whitespace are quoted to show they are passed as a single argument.
+function Format-Arguments($arguments) {
+  ($arguments | ForEach-Object { if ("$_" -match '\s') { "`"$_`"" } else { $_ } }) -join ' '
+}
+
+# Builds the DARC arguments that identify which build to gather the drop from.
+function Get-DarcBuildArguments($versionDetail, [bool] $skipChannel = $false) {
+  if ($versionDetail.BarId) {
+    return @(
+      '--id'
+      $versionDetail.BarId
+    )
+  }
+
+  @(
+    '--repo'
+    $versionDetail.Uri
+    '--commit'
+    $versionDetail.Sha
+    if ($darcChannelName -and -not $skipChannel) {
+      '--channel'
+      $darcChannelName
+    }
+  )
+}
+
+# Runs DARC gather-drop for the version detail.
+# If the call with --channel fails, it is retried without --channel. This covers builds not assigned to the channel and DARC versions that do not support --channel with --commit.
+function Invoke-DarcGatherDrop($darcArguments, $versionDetail) {
+  $darcBuildArguments = Get-DarcBuildArguments $versionDetail
+  Write-Host "darcArguments: $(Format-Arguments $darcArguments)"
+  Write-Host "darcBuildArguments: $(Format-Arguments $darcBuildArguments)"
+  & $darc ($darcArguments + $darcBuildArguments + $ciArguments)
+
+  if ($LASTEXITCODE -ne 0 -and $darcBuildArguments -contains '--channel') {
+    Write-Host "##vso[task.logissue type=warning]DARC gather-drop with --channel '$darcChannelName' failed for $($versionDetail.Uri)@$($versionDetail.Sha). Retrying without --channel."
+    $darcBuildArguments = Get-DarcBuildArguments $versionDetail -skipChannel $true
+    Write-Host "darcBuildArguments: $(Format-Arguments $darcBuildArguments)"
+    & $darc ($darcArguments + $darcBuildArguments + $ciArguments)
+  }
 }
 
 ### Local Build ###
@@ -123,24 +209,7 @@ $versionDetails | ForEach-Object {
     }
   )
 
-  $darcBuildArguments = @(
-    '--repo'
-    $_.Uri
-    '--commit'
-    $_.Sha
-  )
-
-  if ($_.BarId) {
-    $darcBuildArguments = @(
-      '--id'
-      $_.BarId
-    )
-  }
-
-  Write-Host "darcArguments: $($darcArguments | Join-String -Separator ' ')"
-  Write-Host "darcBuildArguments: $($darcBuildArguments | Join-String -Separator ' ')"
-
-  & $darc ($darcArguments + $darcBuildArguments + $ciArguments)
+  Invoke-DarcGatherDrop $darcArguments $_
 
   # Check if a workload drop was downloaded.
   $workloadDropsAfter = Get-ChildItem $workloadPath -File -Recurse
@@ -196,24 +265,7 @@ if ($downloadWorkloadNupkgs) {
       }
     )
 
-    $nupkgDarcBuildArguments = @(
-      '--repo'
-      $versionDetail.Uri
-      '--commit'
-      $versionDetail.Sha
-    )
-
-    if ($versionDetail.BarId) {
-      $nupkgDarcBuildArguments = @(
-        '--id'
-        $versionDetail.BarId
-      )
-    }
-
-    Write-Host "nupkgDarcArguments: $($nupkgDarcArguments | Join-String -Separator ' ')"
-    Write-Host "nupkgDarcBuildArguments: $($nupkgDarcBuildArguments | Join-String -Separator ' ')"
-
-    & $darc ($nupkgDarcArguments + $nupkgDarcBuildArguments + $ciArguments)
+    Invoke-DarcGatherDrop $nupkgDarcArguments $versionDetail
   }
 
   Write-Host 'Workload .nupkgs downloaded:'
