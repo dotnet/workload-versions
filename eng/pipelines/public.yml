@@ -16,7 +16,7 @@ resources:
     name: dotnet/workload-versions
     ref: refs/heads/eng
     # Service connection: https://dev.azure.com/dnceng-public/public/_settings/adminservices?resourceId=690f39b4-7746-42c2-be89-281bd7c78b9e
-    endpoint: public
+    endpoint: 'GitHub - dotnet + NuGet'
 
 variables:
 - template: /eng/pipelines/templates/variables/workload-public.yml@eng
