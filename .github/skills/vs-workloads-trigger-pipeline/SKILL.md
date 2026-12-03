@@ -15,8 +15,9 @@ Use the approved matrix from `workload-release-day` and source SHA verified by
 - Primary targets: packs and (pre)components; secondary targets: **packs only**.
   Set both lists explicitly; either may be empty, but do not assign both roles
   to the same target in one run.
-- AzDO feed/flag, test mode and NuGet flag. Keep NuGet off for validation unless
-  the owner explicitly approves publication.
+- AzDO feed/flag and test mode. Set `publishToNuGet=false` for all runs:
+  direct NuGet.org publishing is no longer permitted. Any later NuGet.org
+  publication uses the separate ESRP-enabled pipeline, not this insertion run.
 
 Confirm actual target branches and the complete settings with the owner.
 The pipeline sets `InsertAutoComplete: true`: disclose this and identify the

@@ -17,8 +17,9 @@ Inspect resources, parameters, timeline, attempts and relevant logs:
 - Verify resolved `eng`/`source` SHAs and generated identities/versions.
 - Insertion and Publish each depend on Build, not each other. A failed overall
   run may already have created a VS PR.
-- Report approval waits separately from failures. AzDO/NuGet publishing share
-  the `DotNet-SDK-Workloads` approval.
+- Report approval waits separately from failures. AzDO publishing uses the
+  `DotNet-SDK-Workloads` approval. Keep `publishToNuGet=false`; later NuGet.org
+  publication uses the separate ESRP-enabled pipeline and is reported separately.
 - Find the first failing task; later missing-artifact/SBOM errors may be secondary.
 
 Poll about every 10-15 minutes and report meaningful changes. Approval waits

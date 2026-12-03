@@ -13,7 +13,9 @@ Discover current tool schemas before making GitHub/Azure DevOps calls.
 Complete the runbook's release matrix, with one row per SDK-band output and phase.
 
 - **Monthly:** use `dotnet-release-tracker` for the intended date and approved
-  staged SDK builds. Derive the shipping bands; do not assume five runs.
+  staged SDK builds. Derive the shipping bands; do not assume a fixed run count.
+  .NET 8 and 9 are out of support and excluded from monthly release preparation.
+  Use the supported .NET 10 and 11 outputs listed for the intended release.
 - **Hotfix:** the release owner's approved matrix overrides monthly tracker
   inference. Distinguish workload-only revisions (`10.0.402.1`) from new
   SDK-hotfix outputs (`10.0.114`, `10.0.403`). Public release metadata cannot
@@ -33,12 +35,15 @@ source without changing dependencies.
 
 ## 3. Confirm branding
 
-Use the runbook's version examples. Set SDK minor, two-digit feature and patch
-explicitly; verify inherited major/minor matches the target.
+Use the runbook's version examples. Set SDK minor and two-digit feature
+explicitly; confirm the patch override or inherited value and verify inherited
+major/minor matches the target.
 
-- `setVersionPatch` is a workload-set revision, not the runtime patch.
+- `setVersionPatch` is a workload-set revision, not the runtime patch. For a
+  monthly release, it may be omitted to inherit the verified source default
+  (`0`); disclose the resolved value in the matrix.
 - For prerelease output, explicitly set label/iteration. RC3 requires `rc` / `3`
-  and `stabilizePackageVersion=false`, even for final NuGet publication.
+  and `stabilizePackageVersion=false`, even for final ESRP publication.
 - For servicing validation, use label `servicing` and confirm the iteration.
 - `createTestWorkloadSet` changes test-version identity; it is not required for
   ordinary release-candidate validation.
@@ -84,8 +89,19 @@ Pin the approved source SHA when supported. Otherwise recheck the branch before
 queuing. Record both resolved resource SHAs and block acceptance/publication if
 `source` differs from the approved SHA.
 
-For final publication, apply the confirmed branding and publishing flags;
-normally leave VS insertion and test mode disabled. For VS rows, use
+For stable release preparation, set `stabilizePackageVersion=true`,
+`publishToAzDO=true`, and `publishToNuGet=false`. Stable branding does not imply
+NuGet.org publication. Direct NuGet.org publishing is no longer permitted:
+leave the legacy flag disabled for validation and final runs alike. Publish to
+the approved AzDO feed, then hand off to a separate ESRP-enabled publishing
+pipeline later. Confirm that pipeline's Arcade integration and inputs with its
+owner; do not assume the legacy path implements ESRP or queue the handoff here.
+
+Confirm package scope explicitly. `downloadWorkloadNupkgs=false` produces only
+the workload-set packages; downloading upstream workload packages requires
+`downloadWorkloadNupkgs=true` and an approved `workloadNupkgExcludeList`. Record
+whether runtime/emsdk are supplied separately for the later ESRP publication.
+Normally leave VS insertion and test mode disabled. For VS rows, use
 `vs-workloads-trigger-pipeline` with the same plan.
 
 ## 4. Validate and report
@@ -95,6 +111,9 @@ Before publication signoff, check generated identities/versions and follow
 [Test Workload Updates](../../../doc/test-workload-updates.md) for each SDK band.
 Verify publishing tasks and exact package availability in every requested
 destination, including referenced upstream packages.
+AzDO publication is staging, not proof of NuGet.org availability. Preserve the
+run/artifact links, exact package inventory and versions for the ESRP handoff;
+report NuGet.org publication as deferred until separately verified.
 
 For VS rows, use `vs-workloads-approve-pr` for human handoff; do not approve,
 enable autocomplete or merge. Report each output's run link, source SHA,
