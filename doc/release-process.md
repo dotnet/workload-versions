@@ -1,101 +1,132 @@
-# Release Process Documentation
+# Workload Set Release Process
 
-Based on https://github.com/dotnet/sdk/issues/41607
+## Release scope and publication
 
-## Current Process
+Monthly release preparation covers supported .NET releases. .NET 8 and 9 are
+out of support and must not be included in the monthly matrix. Use Release
+Tracker to identify the .NET 10 and 11 SDK bands shipping on the intended date;
+do not assume a fixed number of builds.
 
-This section details the current process for releasing workloads.
+Workload builds publish to **Azure DevOps only**. Direct NuGet.org publishing is
+no longer permitted. Keep `publishToNuGet=false`, including stable/final builds.
+NuGet.org publication happens later through a **separate ESRP-enabled pipeline**.
+Confirm the Arcade-based publishing integration and the handoff requirements
+with that pipeline's owner before public release; do not use the legacy direct
+publishing stage as a substitute.
 
-1. **Identify the current versions of the workloads you want to ship**
-2. **Identify an existing PR that makes those changes**
-3. **Update the branding in the Version.props file for the release**
-    - If it's a monthly release, update the VersionFeature to match the SDK release and set VersionPatch to 0
-    - If it's an in-between release, increment the VersionPatch value
-    - Note, if you are prepping 9 release, make sure you update all impacted branches since we are shipping multiple .NET9 SDKs from one branch
-4. **Merge the change**
-5. **Wait for the change to flow internally**
-    - You can check the branch history internally to see if you change made it
-7. **Queue a build**
-    - Target the branch you are shipping from
-    - Only select both the checkbox for a stable version and publish to the feed if you have high confidence that the branding and versions are correct.
-      - Without the stable box selected, you will get a -servicing version of the stable ID workload which can be used for testing and saved on the feed
-      - You can select stable and not publish to the feed and download the package artifacts locally for testing
-8. **Verify the versions**
-    - Go to the release-tracker (an internal website)
-    - Compare the version in the `release/8.0.4xx`, `release/9.0.1xx`, and `release/10.0.1xx` branches to the manifest for each of the versions listed in the release tracker
-    - A shorthand is to check the SDK version in the branch as that should be sufficient, but comparing the commit SHA to the manifest is an exact match
-    - Note that release tracker will show the latest staging which in rare instances may not be correct. You can click the builds node in the release tracker tool to see all staged builds for a release if you aren't sure.
-9. **Test the build**
-    - start a sandbox
-    - install the SDK band you intend to test
-    - create a test folder
-      - cd \
-      - mkdir test
-      - cd test
-      - dotnet new nugetconfig
-    - if you published to a feed
-      - dotnet nuget add source https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet9-workloads/nuget/v3/index.json
-    - if you didn't publish to a feed
-      - copy the packageartifacts into c:\packages
-      - dotnet nuget add source c:\packages
-    - dotnet workload update --version <version>
-      - note that if you are testing before release day, you may have to find and add additional feeds for the various manifest.
-    - testing the manifests is typically enough 
-10. **Approve the 'publish on NuGet.org' stage in the AzDO pipeline**
+## 1. Confirm the release matrix
 
-## Ideal Process
+For monthly releases, use `dotnet-release-tracker` to obtain the intended release
+date, staged SDK builds and release status. Inspect the staged build manifest,
+not just the latest branch version. For a hotfix, obtain the release owner's
+approved versions and upstream builds instead of inferring unpublished versions
+from public metadata.
 
-> [!NOTE]
-> This process may vary based on the workload owners.
+Record one row per SDK-band output and phase:
 
-> [!NOTE]
-> Most of this process today is done through disparate builds in each workload repo and this repo (or manually). Below is outlining our desired goal.
+| Output | Source | Upstream evidence | Branding | Phase and destinations |
+|---|---|---|---|---|
+| Expected package ID/version and target SDK | Public mirror or internal-only repository, branch and SHA | Approved SDK/VMR build, BAR ID and component builds | SDK minor, two-digit feature, patch, prerelease label/iteration, stabilization | Validation or final; test mode; AzDO feed; package scope; VS targets if requested; later ESRP handoff |
 
-1. **Publishing Release-Ready Versions**
-    - Each workload owner publishes release-ready versions to the `dotnet8-workloads` and `dotnet9-workloads` channels.
+Show the full per-run and shared pipeline parameters to the release owner and
+**obtain confirmation before queuing any pipeline**. An open dependency PR is
+not approved source: confirm whether it belongs in the release, obtain owner
+review and merge, and verify the resulting source SHA before building.
 
-2. **Creating Workload Set Repo PRs**
-    - Workload set repository pull requests (PRs) are created based on the release channel.
+## 2. Prepare and verify the source
 
-3. **Review and Merge PRs**
-    - A person reviews the PR, approves it, merges it, and a build is triggered automatically.
+Use `vs-workloads-check-mirror` and `workload-versions-check`:
 
-4. **Build Process**
-    - There are a few phases to the build process:
-        1. Create a stable and unstable version of the workload set (a stable version is only needed in servicing).
-            - 9.0.102-servicing.12345.6
-            - 9.0.102
-        2. Publish the unstable version to the workloads feed.
-        3. The process is different depending on if we're in servicing/golive.
-            1. If we're **not** in servicing/golive:
-                - Publish runtime, emsdk, and maui to the workloads feed.
-            2. If we're in servicing/golive:
-                - Only publish maui and the unstable workload set to the workloads feed.
-                - Additionally, create a stable workloads feed and publish the runtime, emsdk, maui, and stable workload to that feed.
-                  - To enable this step, the .NET staging pipeline will have to be modified to publish the runtime and emsdk builds to the appropriate workloads channels. Today, that publishing is done in the runtime public build.
-        4. Create a vsdrop for each workload.
+1. Identify the approved workload versions and existing dependency PRs. When
+   changes are needed, use `darc update-dependencies` with the approved upstream
+   build and review `eng/Version.Details.xml`, `eng/Versions.props` and
+   `NuGet.config` together.
+2. Verify required PR checks and policies. For public sources, verify the
+   approved merge has mirrored to `dnceng/internal/dotnet-workload-versions`.
+   Internal-only sources do not require a GitHub mirror.
+3. Read the three files at the same final SHA. Check component versions,
+   upstream commits/builds, runtime/emsdk coherency, feeds and same-version
+   rebuilds against the approved manifests. Resolve ambiguous BAR builds
+   explicitly; matching version strings alone are insufficient.
 
-5. **Creating a VS PR**
-    - Creates a Visual Studio (VS) PR with the workloads JSON file updated.
+Several SDK-band outputs may share one source without changing dependencies.
+Keep upstream dependency versions distinct from output branding.
 
-6. **Testing and Merging**
-    - Test the VS PR, sign off, and merge the workload set and all workloads together.
+## 3. Confirm branding and pipeline settings
 
-7. **Publish to nuget.org** (on release day)
-    - Publish packs for all workloads
-    - Query nuget.org until the packs are available
-    - Publish manifests for all workloads
-    - Query nuget.org until the manifests are available
-    - Publish the workload set
+Use pipeline [1298](https://dev.azure.com/dnceng/internal/_build?definitionId=1298)
+in `dnceng/internal`. Select `eng` for the pipeline implementation and the
+approved release branch/SHA for the `source` repository. These are separate
+resources; record both resolved SHAs.
 
-## Additional Details
+Set `setVersionSdkMinor` and the two-digit `setVersionFeature` explicitly. For
+example, SDK `10.0.405` uses `"4"` and `"05"`; `11.0.101` uses `"1"` and `"01"`.
+Verify the source's inherited major/minor matches the output.
 
-### Approvals
+`setVersionPatch` is a workload-set revision, not the runtime patch:
 
-In the above steps, step 3 will require approval in GitHub. Additionally, steps 4.b, 4.c, 5, and 7 should each require approval in the workload staging pipeline (specifically any step that does publishing to feeds, NuGet, or VS should require an approval within the pipeline). The reason for this is so we can have the pipeline run automatically on all PRs but only publish the changes we want to. Workload partners may have changes they want to publish internally for testing but not go to NuGet or VS, teams may have changes they want to publish on NuGet.org but not publish to VS, etc.
+- A monthly release normally inherits the verified source default `0`; omit
+  the override when approved and record the resolved value.
+- A workload-only hotfix such as `10.0.402.1` uses patch `"1"`.
+- A new SDK-hotfix output such as `10.0.403` uses SDK minor `"4"`, feature
+  `"03"` and workload-set patch `"0"`.
 
-Basically, everything should happen automatically once merged but we want to control whether we publish the workloads to the feeds, to VS, and to nuget.org so we don't publish by default.
+| Setting | Stable release preparation | Servicing validation |
+|---|---|---|
+| `stabilizePackageVersion` | `true` | `false` |
+| Prerelease label/iteration | Inherit verified defaults; no prerelease suffix in stable output | `servicing` and owner-confirmed iteration |
+| `createTestWorkloadSet` | `false` | `false` unless test-version identity is specifically requested |
+| `publishToAzDO` | `true` | As approved |
+| `azDOPublishFeed` | `public/dotnet-workloads`, unless another feed is approved | Approved test feed |
+| `publishToNuGet` | `false` | `false` |
+| `createVSInsertion` | `false`, unless a separate VS row is approved | As approved |
 
-### We have a preview workloads feed for each major version of .NET
-- dotnet8-workloads https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet8-workloads/nuget/v3/index.json
-- dotnet9-workloads https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet9-workloads/nuget/v3/index.json
+For prerelease output, set the label/iteration explicitly. RC3 uses `rc` / `3`
+and `stabilizePackageVersion=false`, including packages later published by ESRP.
+
+Confirm package scope as part of the matrix. `downloadWorkloadNupkgs=false`
+produces only the workload-set packages. To gather upstream workload packages,
+set it to `true` and review `workloadNupkgExcludeList` (the current default
+excludes `emsdk` and `mono`). Identify packages supplied separately by their
+owners for ESRP; do not assume publishing a workload set publishes its references.
+
+Pin the approved source SHA when supported. Otherwise recheck the branch before
+queuing. A resolved source-SHA mismatch blocks acceptance and publication.
+
+## 4. Validate the build and AzDO staging
+
+Use `vs-workloads-monitor-build` to check stage/task outcomes. Verify generated
+package identities and versions for every output, then follow
+[Test Workload Updates](test-workload-updates.md) using each intended SDK band.
+
+Use an isolated test environment and add the approved feed, for example:
+
+```powershell
+dotnet new nugetconfig
+dotnet nuget add source https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet-workloads/nuget/v3/index.json
+dotnet workload update --version <approved-workload-set-version>
+```
+
+Before release day, referenced manifests/packs may require additional upstream
+feeds. Verify the exact packages in every requested AzDO destination and record
+installation results; a successful publishing task alone is insufficient.
+
+For VS rows, follow `vs-workloads-trigger-pipeline` and
+`vs-workloads-approve-pr` for human review/handoff. Do not automatically approve
+or merge insertion PRs.
+
+## 5. Hand off for ESRP publication
+
+Preserve the source/implementation SHAs, build and artifact links, exact package
+IDs/versions, AzDO feed and validation results. Confirm which upstream packages
+are included versus supplied by workload owners.
+
+The separately approved ESRP-enabled pipeline publishes to NuGet.org later.
+Coordinate publication so referenced packs are available before manifests and
+manifests before workload sets, verifying availability at each step. Do not
+queue this pipeline as part of AzDO-only preparation or approve the legacy
+"publish on NuGet.org" stage.
+
+Report AzDO staging and NuGet.org publication separately. Until ESRP publication
+and package availability are verified, report NuGet.org publication as deferred,
+not complete.
