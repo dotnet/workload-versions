@@ -16,25 +16,25 @@ resources:
     name: dotnet/workload-versions
     ref: refs/heads/main
     # https://dev.azure.com/dnceng-public/public/_settings/adminservices?resourceId=690f39b4-7746-42c2-be89-281bd7c78b9e
-    endpoint: public
+    endpoint: 'GitHub - dotnet + NuGet'
   - repository: release8
     type: github
     name: dotnet/workload-versions
     ref: refs/heads/release/8.0.4xx
     # https://dev.azure.com/dnceng-public/public/_settings/adminservices?resourceId=690f39b4-7746-42c2-be89-281bd7c78b9e
-    endpoint: public
+    endpoint: 'GitHub - dotnet + NuGet'
   - repository: release9
     type: github
     name: dotnet/workload-versions
     ref: refs/heads/release/9.0.1xx
     # https://dev.azure.com/dnceng-public/public/_settings/adminservices?resourceId=690f39b4-7746-42c2-be89-281bd7c78b9e
-    endpoint: public
+    endpoint: 'GitHub - dotnet + NuGet'
   - repository: release10
     type: github
     name: dotnet/workload-versions
     ref: refs/heads/release/10
     # https://dev.azure.com/dnceng-public/public/_settings/adminservices?resourceId=690f39b4-7746-42c2-be89-281bd7c78b9e
-    endpoint: public
+    endpoint: 'GitHub - dotnet + NuGet'
 
 variables:
 - template: /eng/pipelines/templates/variables/workload-public.yml@self
