@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Dependencies>
   <ProductDependencies>
-    <Dependency Name="Microsoft.NET.Workload.Emscripten.Current.Manifest-11.0.100" Version="11.0.101">
+    <Dependency Name="Microsoft.NET.Workload.Emscripten.Current.Manifest-11.0.100" Version="11.0.102">
       <Uri>https://dev.azure.com/dnceng/internal/_git/dotnet-dotnet</Uri>
-      <Sha>d203efbcc95e6e682202de9bfe890a1bfd20a3f9</Sha>
+      <Sha>cdaf34c22026e2f2b937f966c9157a16d1014e99</Sha>
       <SourceBuild RepoName="emsdk" ManagedOnly="true" />
     </Dependency>
-    <Dependency Name="Microsoft.NET.Workload.Mono.Toolchain.Current.Manifest-11.0.100" Version="11.0.101">
+    <Dependency Name="Microsoft.NET.Workload.Mono.Toolchain.Current.Manifest-11.0.100" Version="11.0.102">
       <Uri>https://dev.azure.com/dnceng/internal/_git/dotnet-dotnet</Uri>
-      <Sha>d203efbcc95e6e682202de9bfe890a1bfd20a3f9</Sha>
+      <Sha>cdaf34c22026e2f2b937f966c9157a16d1014e99</Sha>
     </Dependency>
     <Dependency Name="Microsoft.NET.Sdk.Android.Manifest-11.0.100" Version="37.2.65">
       <Uri>https://github.com/dotnet/android</Uri>
