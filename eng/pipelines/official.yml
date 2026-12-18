@@ -85,22 +85,10 @@ parameters:
   displayName: 🚨 Publish to NuGet.org
   type: boolean
   default: false
-- name: nugetOrganization
-  displayName: ESRP-onboarded NuGet organization
-  type: string
-  default: dotnetframework
-- name: esrpServiceConnection
-  displayName: ESRP service connection
-  type: string
-  default: DotNetBuildESRP
-- name: esrpOwners
-  displayName: ESRP release owners (comma-separated Microsoft aliases or emails)
-  type: string
-  default: $(Build.RequestedForEmail)
 - name: esrpApprovers
-  displayName: ESRP approvers (excluding owners and requester)
+  displayName: ESRP approvers (excluding the requester)
   type: string
-  default: '|default|'
+  default: marcpop@microsoft.com,miyanni@microsoft.com
 
 - name: dividerAdvanced
   displayName: '[ ######## ADVANCED ######## ]'
@@ -282,7 +270,4 @@ extends:
                   - template: /eng/pipelines/templates/steps/esrp-nuget-publish.yml@self
                     parameters:
                       packagesPath: $(System.DefaultWorkingDirectory)/artifacts/packages
-                      nugetOrganization: ${{ parameters.nugetOrganization }}
-                      serviceConnection: ${{ parameters.esrpServiceConnection }}
-                      owners: ${{ parameters.esrpOwners }}
                       approvers: ${{ parameters.esrpApprovers }}
