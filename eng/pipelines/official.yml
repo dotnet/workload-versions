@@ -29,6 +29,11 @@ parameters:
   displayName: AzDO publish feed
   type: string
   default: public/dotnet-workloads
+# Feed migration (AB#14622): also push to the same-named feed in the dnceng-feeds org.
+- name: publishToDncengFeeds
+  displayName: Also publish package(s) to dnceng-feeds
+  type: boolean
+  default: true
 - name: downloadWorkloadNupkgs
   displayName: Download workload packages (.nupkg)
   type: boolean
@@ -271,6 +276,39 @@ extends:
                       packagesToPush: $(System.DefaultWorkingDirectory)/artifacts/packages/**/*.nupkg
                       packageParentPath: $(System.DefaultWorkingDirectory)/artifacts
                       publishVstsFeed: ${{ parameters.azDOPublishFeed }}
+                  # The Build Service identity can't push to the dnceng-feeds org, so authenticate as the DotNetStaging managed identity.
+                  - ${{ if and(eq(parameters.publishToDncengFeeds, true), startsWith(parameters.azDOPublishFeed, 'public/')) }}:
+                    - task: AzureCLI@2
+                      displayName: 🟣 Publish packages to dnceng-feeds
+                      inputs:
+                        azureSubscription: DotNetStaging
+                        scriptType: pscore
+                        scriptLocation: inlineScript
+                        inlineScript: |
+                          $ErrorActionPreference = 'Stop'
+                          $token = az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798 --query accessToken -o tsv
+                          if ($LASTEXITCODE -ne 0 -or -not $token) { throw 'Failed to get an Azure DevOps access token for DotNetStaging.' }
+                          Write-Host "##vso[task.setvariable variable=DncengFeedsToken;issecret=true]$token"
+                          $project, $feed = '${{ parameters.azDOPublishFeed }}'.Split('/', 2)
+                          $source = "https://pkgs.dev.azure.com/dnceng-feeds/$project/_packaging/$feed/nuget/v3/index.json"
+                          $configDir = Join-Path '$(Agent.TempDirectory)' 'dncengfeeds'
+                          New-Item -ItemType Directory -Force -Path $configDir | Out-Null
+                          $configFile = Join-Path $configDir 'NuGet.config'
+                          Set-Content -Path $configFile -Value '<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear /></packageSources></configuration>'
+                          Push-Location $configDir
+                          try {
+                            dotnet nuget add source $source --name dncengfeeds --username az --password $token --store-password-in-clear-text --configfile $configFile
+                            if ($LASTEXITCODE -ne 0) { throw 'Failed to configure the dnceng-feeds NuGet source.' }
+                            $packages = Get-ChildItem -Path '$(System.DefaultWorkingDirectory)/artifacts/packages' -Recurse -Filter *.nupkg
+                            foreach ($package in $packages) {
+                              dotnet nuget push $package.FullName --source dncengfeeds --api-key az --skip-duplicate
+                              if ($LASTEXITCODE -ne 0) { throw "Failed to push $($package.Name) to $source." }
+                            }
+                          }
+                          finally {
+                            Pop-Location
+                            Remove-Item -LiteralPath $configFile -Force -ErrorAction SilentlyContinue
+                          }
                 - ${{ if eq(parameters.publishToNuGet, true) }}:
                   - template: /eng/pipelines/templates/steps/esrp-nuget-publish.yml@self
                     parameters:
