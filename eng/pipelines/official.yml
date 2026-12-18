@@ -85,6 +85,10 @@ parameters:
   displayName: 🚨 Publish to NuGet.org
   type: boolean
   default: false
+- name: esrpApprovers
+  displayName: ESRP approvers (excluding the requester)
+  type: string
+  default: marcpop@microsoft.com,miyanni@microsoft.com
 
 - name: dividerAdvanced
   displayName: '[ ######## ADVANCED ######## ]'
@@ -235,6 +239,8 @@ extends:
         jobs:
         - deployment: PublishFeeds
           displayName: Publish to feed(s)
+          ${{ if eq(parameters.publishToNuGet, true) }}:
+            timeoutInMinutes: 90
           # Environment: https://dnceng.visualstudio.com/internal/_environments/42
           environment: DotNet-SDK-Workloads
           pool:
@@ -266,13 +272,7 @@ extends:
                       packageParentPath: $(System.DefaultWorkingDirectory)/artifacts
                       publishVstsFeed: ${{ parameters.azDOPublishFeed }}
                 - ${{ if eq(parameters.publishToNuGet, true) }}:
-                  - task: 1ES.PublishNuget@1
-                    displayName: 🟣 Publish packages to NuGet.org
-                    inputs:
-                      useDotNetTask: false
-                      packagesToPush: $(System.DefaultWorkingDirectory)/artifacts/packages/**/*.nupkg
-                      packageParentPath: $(System.DefaultWorkingDirectory)/artifacts
-                      nuGetFeedType: external
-                      publishVstsFeed: https://api.nuget.org/v3/index.json
-                      # Service connection: https://dev.azure.com/dnceng/internal/_settings/adminservices?resourceId=479fdc43-a27d-4f5f-b2fc-5cf19dce159a
-                      publishFeedCredentials: nuget.org (dotnetframework)
+                  - template: /eng/pipelines/templates/steps/esrp-nuget-publish.yml@self
+                    parameters:
+                      packagesPath: $(System.DefaultWorkingDirectory)/artifacts/packages
+                      approvers: ${{ parameters.esrpApprovers }}

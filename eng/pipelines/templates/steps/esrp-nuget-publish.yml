@@ -1,0 +1,75 @@
+parameters:
+- name: packagesPath
+  type: string
+- name: approvers
+  type: string
+
+steps:
+- pwsh: |
+    $ErrorActionPreference = 'Stop'
+    function Resolve-MicrosoftEmails([string] $value) {
+      foreach ($entry in $value.Split(',')) {
+        $alias = $entry.Trim()
+        if ($alias -notmatch '^[a-z0-9._-]+(@microsoft\.com)?$') {
+          throw 'Set esrpApprovers to comma-separated individual Microsoft aliases or email addresses.'
+        }
+        if ($alias -notlike '*@*') {
+          $alias += '@microsoft.com'
+        }
+        $alias.ToLowerInvariant()
+      }
+    }
+    $approvers = @(Resolve-MicrosoftEmails $env:ESRP_APPROVERS)
+    # The requester is the release owner and cannot also approve the release.
+    $requester = ([string] $env:RELEASE_REQUESTER).Trim().ToLowerInvariant()
+    if ($requester -notmatch '^[a-z0-9._-]+@microsoft\.com$') {
+      throw 'The release requester must have an individual Microsoft email address.'
+    }
+    if ($requester -in $approvers) {
+      Write-Warning "Excluding the requester from ESRP approvers: $requester."
+    }
+    $approvers = @($approvers | Where-Object { $_ -ne $requester } | Select-Object -Unique)
+    if ($approvers.Count -eq 0) {
+      throw 'Set esrpApprovers to include at least one individual other than the requester.'
+    }
+    Write-Host "##vso[task.setvariable variable=EsrpResolvedApprovers]$($approvers -join ',')"
+
+    # Preserve the previous artifacts/packages/**/*.nupkg selection, including downloaded workloads.
+    $packages = @(Get-ChildItem -LiteralPath $env:PACKAGES_PATH -Filter '*.nupkg' -File -Recurse)
+    if ($packages.Count -eq 0) {
+      throw 'No NuGet packages remain for the ESRP submission.'
+    }
+    $duplicates = @($packages | Group-Object -Property Name | Where-Object Count -gt 1)
+    if ($duplicates.Count -gt 0) {
+      throw "Duplicate NuGet package filenames cannot be flattened for ESRP: $($duplicates.Name -join ', ')."
+    }
+    $submissionPath = Join-Path $env:AGENT_TEMPDIRECTORY ("esrp-nuget-" + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $submissionPath | Out-Null
+    $packages | Copy-Item -Destination $submissionPath -ErrorAction Stop
+    Write-Host "Staged $($packages.Count) packages for ESRP Release."
+    Write-Host "##vso[task.setvariable variable=EsrpNuGetSubmissionPath]$submissionPath"
+  displayName: Stage NuGet packages for ESRP Release
+  env:
+    PACKAGES_PATH: ${{ parameters.packagesPath }}
+    ESRP_APPROVERS: ${{ parameters.approvers }}
+    RELEASE_REQUESTER: $(Build.RequestedForEmail)
+
+- task: EsrpRelease@14
+  displayName: Publish NuGet packages through ESRP Release
+  inputs:
+    connectedservicename: DotNetBuildESRP
+    usemanagedidentity: true
+    keyvaultname: DotNetEngKeyVault
+    signcertname: DotNet-ESRP-AuthSignCert
+    clientid: 28ec6507-2167-4eaa-a294-34408cf5dd0e
+    intent: PackageDistribution
+    contenttype: NuGet
+    organizationname: dotnetframework
+    contentsource: Folder
+    folderlocation: $(EsrpNuGetSubmissionPath)
+    waitforreleasecompletion: true
+    owners: $(Build.RequestedForEmail)
+    approvers: $(EsrpResolvedApprovers)
+    serviceendpointurl: https://api.esrp.microsoft.com
+    mainpublisher: ESRPRELPACMAN
+    domaintenantid: 975f013f-7f24-47e8-a7d3-abc4752bf346
