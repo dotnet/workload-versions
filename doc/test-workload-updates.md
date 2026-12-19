@@ -65,6 +65,7 @@ If you only need to create a test workload set:
 If you need to test a Visual Studio insertion:
 
 1. ✅ **Update the workload drop names** for the workloads you want to update in VS
+   - The default is `iOS`, `android`, and `maui`. The runtime workloads (`emsdk` and `mono`) are inserted into VS by the .NET Staging publish pipeline, so add them only if you need to test their VS insertion from this pipeline.
 2. ✅ **Update the primary VS insertion branch** configuration
 3. ✅ **Check the box for "Create VS insertion"**
 
