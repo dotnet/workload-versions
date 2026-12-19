@@ -43,6 +43,17 @@ This section details the current process for releasing workloads.
     - testing the manifests is typically enough 
 10. **Approve the 'publish on NuGet.org' stage in the AzDO pipeline**
 
+### VS insertion
+
+The runtime workloads (`emsdk` and `mono`) and the MAUI-type workloads (`iOS`, `android`, and `maui`) are inserted into Visual Studio by different pipelines.
+
+- **Runtime workloads (`emsdk`, `mono`) are inserted automatically.** The .NET Staging pipeline ([Stage-DotNet-Prepare-Artifacts](https://dev.azure.com/dnceng/internal/_build?definitionId=1300)) queues the [DotNet-Stage-Publish](https://dev.azure.com/dnceng/internal/_build?definitionId=1460) pipeline. Its VS Insertion stage creates the `emsdk` and `mono` VS drops from the staged VMR build and adds the `components.json` updates to the SDK insertion PR for each VS branch. You don't need to queue the workloads pipeline for them.
+- **MAUI-type workloads still use the [workloads pipeline](https://dev.azure.com/dnceng/internal/_build?definitionId=1298).** Queue it with **Create VS insertion** checked and the SDK insertion branches as the primary and secondary VS insertion branches. The default **Workload drop names** are `iOS`, `android`, and `maui`.
+- **The workload set still includes `emsdk` and `mono`.** Keep updating their versions in the `release/*` branches. Only their VS insertion moved.
+
+> [!NOTE]
+> If the Stage-Publish insertion didn't update `emsdk` or `mono`, you can insert them from the workloads pipeline as a fallback by adding them to **Workload drop names**. That opens a separate VS PR that edits the same `components.json` entries, so check the SDK insertion PR first to avoid conflicting updates.
+
 ## Ideal Process
 
 > [!NOTE]
@@ -74,6 +85,7 @@ This section details the current process for releasing workloads.
                 - Additionally, create a stable workloads feed and publish the runtime, emsdk, maui, and stable workload to that feed.
                   - To enable this step, the .NET staging pipeline will have to be modified to publish the runtime and emsdk builds to the appropriate workloads channels. Today, that publishing is done in the runtime public build.
         4. Create a vsdrop for each workload.
+            - The runtime workloads (`emsdk` and `mono`) already do this in the .NET Staging publish pipeline. See [VS insertion](#vs-insertion).
 
 5. **Creating a VS PR**
     - Creates a Visual Studio (VS) PR with the workloads JSON file updated.
