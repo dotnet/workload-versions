@@ -34,7 +34,9 @@ steps:
     # Connection: https://dnceng.visualstudio.com/internal/_settings/adminservices?resourceId=fd289dd6-7de6-4a3b-b33f-eaf786770fa2
     ConnectedVSDropServiceName: VSEng-VSDrop-MI
     TargetBranch: ${{ parameters.targetBranch }}
-    ShallowClone: true
+    # Do not enable ShallowClone. The |default| topic branch is reused for a month (AllowTopicBranchUpdate), so the
+    # task pulls the existing topic branch into the clone. With a depth-1 clone of the target branch, that pull cannot
+    # find a merge base once the target branch has moved, so the push is rejected as non-fast-forward.
     InsertionTopicBranch: $(InsertionTopicBranch)
     TeamName: $(_TeamName)
     TeamEmail: dotnetdevexcli@microsoft.com
