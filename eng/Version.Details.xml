@@ -36,9 +36,9 @@
     </Dependency>
   </ProductDependencies>
   <ToolsetDependencies>
-    <Dependency Name="Microsoft.DotNet.Arcade.Sdk" Version="11.0.0-beta.26607.2">
+    <Dependency Name="Microsoft.DotNet.Arcade.Sdk" Version="11.0.0-beta.26630.1">
       <Uri>https://github.com/dotnet/arcade</Uri>
-      <Sha>2cf069fc8e6d0d26f368cd60370f5d5a03e5ac26</Sha>
+      <Sha>de8a86cf658bfcda51eda4d6557cf84ee248a966</Sha>
       <SourceBuild RepoName="arcade" ManagedOnly="true" />
     </Dependency>
   </ToolsetDependencies>
